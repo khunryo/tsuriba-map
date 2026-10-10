@@ -19,7 +19,9 @@ $fileList = @(
   'assets/fish-species-sprite-v1.png',
   'assets/fish-tachiuo-v2.png',
   'assets/fish-madai-v2.png',
-  'assets/fish-kurodai-v2.png'
+  'assets/fish-kurodai-v2.png',
+  'assets/launch-bg-portrait-v1.png',
+  'assets/shiome-wordmark-transparent.png'
 )
 $contentTypes = @{
   '.html' = 'text/html; charset=utf-8'
@@ -118,11 +120,8 @@ async function postsResponse(request,env){
   if(textField(form,'website',80))return jsonResponse({error:'Invalid submission'},400);
   if(textField(form,'age_confirmed',1)!=='1'||textField(form,'terms_accepted',1)!=='1')return jsonResponse({error:'POST_TERMS_REQUIRED'},403);
   const authorId=/^[0-9a-f-]{36}$/i.test(textField(form,'author_id',36))?textField(form,'author_id',36):crypto.randomUUID();
-  const suspended=await env.DB.prepare('SELECT author_id, reason FROM suspended_authors WHERE author_id = ? LIMIT 1').bind(authorId).first();
-  if(suspended?.reason==='User content report'){
-    await env.DB.prepare('DELETE FROM suspended_authors WHERE author_id = ?').bind(authorId).run();
-    await env.DB.prepare('UPDATE posts SET hidden = 0 WHERE author_id = ? AND id NOT IN (SELECT post_id FROM post_reports)').bind(authorId).run();
-  }else if(suspended)return jsonResponse({error:'POST_AUTHOR_SUSPENDED'},403);
+  const suspended=await env.DB.prepare('SELECT author_id FROM suspended_authors WHERE author_id = ? LIMIT 1').bind(authorId).first();
+  if(suspended)return jsonResponse({error:'POST_AUTHOR_SUSPENDED'},403);
   const spot=cleanText(textField(form,'spot',80)),species=cleanText(textField(form,'species',40)),displayName=cleanText(textField(form,'display_name',20))||'釣り人',date=textField(form,'date',10),time=textField(form,'time',5),weather=cleanText(textField(form,'weather',20)),method=cleanText(textField(form,'method',30)),memo=cleanText(textField(form,'memo',500));
   if(!spot||!species||!/^\d{4}-\d{2}-\d{2}$/.test(date))return jsonResponse({error:'POST_REQUIRED_FIELDS'},400);
   if(objectionable([spot,species,displayName,memo].join(' ')))return jsonResponse({error:'POST_REJECTED_CONTENT'},400);

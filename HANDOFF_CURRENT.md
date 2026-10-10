@@ -1,118 +1,44 @@
 # 潮目 — HANDOFF_CURRENT
-
 更新: 2026-10-11 JST
 
-## 1. アプリと現在工程
+## 現在地・承認範囲
+- 投稿不能と消えた自身の投稿の復旧をユーザーが依頼・承認済み。必要なサーバー反映を進める。再承認は不要。
+- エラー表示は POST_AUTHOR_SUSPENDED と一致。旧通報処理は1件で投稿者を停止・全投稿を非表示にしていた。
+- 本番DBの停止理由・対象ID・元投稿残存は未確認。公開 GET /api/posts は2026-10-11時点で200、posts=[]。
+- 復旧対象の手掛かり: 大津港、投稿者名はデフォルト、約1か月前（2026-09頃）。同名港あり、県や端末IDは未確定。
+- 前回の再投稿時の自動停止解除・全非通報投稿復旧は不適切と判断して撤去。手動停止/非表示の状態を公開APIから変更させない。
+- 修正は未公開。Sitesの公開/DB操作ツールがこのチャットに提供されていない。GitHub/Firecrawl/Context7/Figmaも接続ツールは未提供、Superpowersはローカル手順利用済み。
+- GitHubへは既存のgit認証でアクセス可能。CodemagicはIPAビルド先、投稿APIのデプロイ先ではない。
 
-- アプリ名: 潮目（SHIOME / FISHING INTELLIGENCE）。公開中の1.2は旧名「潮先」。
-- コンセプト: 魚種・潮・地形等から釣り場候補を示す。釣果保証なし、安全・立入規制・漁業権・施設ルール優先。
-- 公開状態: App Storeのバージョン1.2が公開中。2026-09-06に公開ページでバージョン1.2、iPhoneのみ対応、18+を確認した。
-- 現在工程: 2026-09-08、公開App Storeで「潮目」1.3を確認。
-- 投稿不具合対応: 通報1件が投稿者全体の非表示・投稿停止へ誤って連動していた。`scripts/build-sites.ps1` を修正し、今後は通報対象の1件だけを即時非表示、運営24時間対応記録へ送る。既存の自動停止（理由 `User content report`）は、当該端末が再投稿した時に対象投稿を除く巻き添え分を復旧する。
+## 変更と確認
+- index.html: 通報後の画面は対象投稿1件だけ非表示（前回コミット4fff84a）。
+- scripts/build-sites.ps1: 通報で自動停止/投稿者全体非表示を廃止。旧自動解除処理撤去。起動画像2点も公開用成果物に同梱。
+- test/posts-moderation.test.mjs: 実SQLiteで生成Workerを実行。3件成功（対象1件非表示、元本文/写真キー保持、運営対応記録、投稿続行、保存済み停止の維持）。
+- scripts/inspect-post-recovery.sql: 大津港・約2026-09の復旧候補を読むだけのSQL。未実行。
+- 依存関係を固定lockfileで再導入済み。build-mobileとCapacitor sync ios成功。端末実機/署名IPAの検証は今回未実施。
+- 生成時のWindows固有Package.swiftパス変更は元の可搬パスへ戻した。
+- サーバー構文検査と対象差分のgit diff --check成功。
+- 今回はCodemagicビルド・App Store申請・本番データ変更を行っていない。
 
-## 2. 確定済み要件・UI方針
+## 次の1作業
+- Sitesをこのチャットで接続し、既存projectの状態/保存済みソース/適用済みDBマイグレーションを確認して修正版を公開。
+- 正式なSitesソース同期/公開には専用接続の認証が必要。既存の公開URL・D1 DB・R2 UPLOADSを維持する。
+- 接続後はDBをバックアップし読取SQLで候補を特定。内容/写真/通報理由を確認し、ユーザーの誤停止と確認できたID/投稿だけ解除・再公開する。一律解除しない。
+- 残存不明の投稿を復旧済みと報告しない。実際に削除された投稿はバックアップ確認が必要。
+- 既存drizzleには同番号0001と過去のダミー削除SQLあり。適用履歴を確認せず再実行しない。
 
-- 下部タブは「探索・タイド・釣り方・釣果・順位」の5項目。釣行記録は釣果ページ内から開く。
-- おすすめカードから、選択魚種を保持して釣り方タブへ遷移する。
-- 魚種は正式名称を優先し、クロダイには「通称チヌ」を併記する。
-- 13魚種: マアジ、マイワシ、ヒラメ、マゴチ、マサバ、ブリ、シロギス、カサゴ、マダコ、アオリイカ、タチウオ、マダイ、クロダイ。
-- 全魚種に基本仕掛け、狙う層、アクション、操作図、手順、反応がない場合、安全注意を持たせる。
-- マアジ、マサバ、カサゴ、タチウオ、マダイ、クロダイは「ルアー／エサ」を選んで別内容を表示し、魚種ごとの選択を画面内で保持する。単一釣法の魚種には切替を出さない。
-- 魚種別の釣り方・生態説明には、企業サイト・研究論文へのリンクや参考資料名を表示しない。一般的な説明はアプリ内で完結させる。
-- 公的な一般情報として残す外部リンクは、水産研究・教育機構、気象庁潮位表、国土交通省の安全資料、国土地理院などに限定する。
-- 潮は気象庁の天文潮位から上げ下げと変化量を推定する簡易モデル。実測潮流・3D流況解析ではないことを画面上で明示する。
-- 生態・接岸・移動時期には地域差・年差があることを明示する。
-- ヒートマップは拡大・移動可能。地点が密集する場合も選択できることを優先する。
-- ランキングの点数・順位は選択魚種、日付、時刻、潮、場所条件で変化する。釣れる確率ではなく相対指標と明記する。
-- 全国39沿岸都道府県の候補地点を扱い、港名掲載は釣りや立入りの許可を意味しない。
-- UGCは投稿前同意、投稿、写真、通報、即時非表示、投稿者非表示、自分の投稿削除、運営24時間対応を実装・説明一致させる。
-- 投稿者ランキングは独立した「順位」タブで上位20人を表示する。
-- AdMobバナーはコンテンツと下部ナビを遮らない位置に置く。有料機能・IAPはない。
-- 同一リポジトリの他アプリは潮先作業で変更しない。
-- 次回版から表示名を「潮目」、英字を `SHIOME` に統一する。Bundle IDとApple App IDは維持する。
-- 起動画面は既存 `og.png` の海・潮目背景を使い、「目」の内側を三本の波にした旧ロゴ表現を中央に表示する。
-- サイドメニュー・スマホ上部は旧 `og.png` の実物ロゴ範囲を使う。起動画面は同じ実物ロゴから抽出した透過PNGを最大147pxで表示し、その直下にHTML文字「今日の釣り場を、科学する。」を置く。背景矩形・浮遊なし、短いフェードインだけにする。
-- iPhone起動画面は専用縦長背景 `assets/launch-bg-portrait-v1.png` を使い、端末モックアップや文字を背景画像へ含めない。旧横長 `og.png` は幅700px以上だけで使う。
-
-## 3. 作業場所・主要ファイル
-
-- 作業ルート: `C:\dev\fishing`
-- メイン画面・魚種モデル・ガイド: `C:\dev\fishing\index.html`
-- 全国地点データ: `C:\dev\fishing\nationwide_ports.generated.js`
-- モバイル生成: `C:\dev\fishing\scripts\build-mobile.mjs`
-- Capacitor設定: `C:\dev\fishing\capacitor.config.json`
-- iOSプロジェクト: `C:\dev\fishing\ios\App`
-- Codemagic定義: `C:\dev\fishing\codemagic.yaml`
-
-## 4. バージョン・識別子
-
-- 公開バージョン: 1.2、App Store提出ビルド: 29（リリースチェックリスト記録）。
-- Xcodeソース設定: `MARKETING_VERSION = 1.3`、`CURRENT_PROJECT_VERSION = 1`。Codemagic提出時はビルド番号を上書きする。
-- Bundle ID / Capacitor appId: `com.khunryo.shiome`
-- Apple App ID: `6800589777`
-- AdMob iOS App ID: `ca-app-pub-6124353053548665~2267668708`
-- AdMob iOS Banner ID: `ca-app-pub-6124353053548665/5394977614`
-- IAP: なし
-
-## 5. 公開先・成果物
-
+## 保存先・固定情報
+- 作業ルート: C:\dev\fishing（実体 C:\dev\Codex-Projects\01-apps\_shared\fishing）
+- ブランチ: codex/shiome-fishing-guides。前回コミット4fff84a。今回の最終SHAはgit log -1で確認。
 - GitHub: https://github.com/khunryo/tsuriba-map
-- 公開サイト: https://shiome-fishing.khunryo.chatgpt.site/
-- App Store: https://apps.apple.com/jp/app/%E6%BD%AE%E5%85%88/id6800589777
-- 最終署名ビルド: https://codemagic.io/app/6a7bcbd5cfca7ac6fad54354/build/6a9d74a1450bc4a2c069f655
-- App Store Connect提出詳細: https://appstoreconnect.apple.com/apps/6800589777/distribution/reviewsubmissions/details/130657a6-2cd1-4c8e-8cf6-55b967ee5d0f
-- 署名済みIPA: `C:\dev\fishing\artifacts\Shiome-1.3-build47-AppStore.ipa`
-- build 47掲載画像: `C:\dev\fishing\app-store-screenshots\v1.3-build47\rgb\`（1284×2778、24bpp RGB PNG、5枚）
-- IPAサイズ: 19,166,485 bytes
-- SHA256: `EAA8B8D0CAE99667F2EB472D63A8BE4D65EB2960B587B5C8C2A77A6675E41EE6`
-
-## 6. 完了済みと確認結果
-
-- 企業・論文リンクと参考資料欄を廃止し、一般的な釣り方・生態説明、公的一般情報だけに整理した。
-- 釣果上部は小さな利用規約リンクだけにし、「18歳以上向け・投稿の安全機能」はページ最下部に配置済み。
-- タチウオ・マダイ・クロダイの魚アイコン、独立した順位タブ、魚種別ガイドとヒートマップ説明は維持されている。
-- 全13魚種の釣り方に狙い時と初心者向け要点を追加。企業・論文リンクや参考資料名は再追加していない。
-- 6魚種にルアー／エサ切替と、それぞれ独立した仕掛け・操作図・手順・注意点を追加。モバイル生成とiOS同期、JavaScript構文を確認した。
-- 起動ロゴは旧 `og.png` 由来の透過PNG（470×242、表示最大147px）、背景は853×1844へ変更。浮遊・半円装飾・黒い矩形を除き、直下に「今日の釣り場を、科学する。」を追加。モバイル生成・iOS同期・JS構文を確認した。
-- Codemagicの署名済みApp Storeビルドを正常完了。1.3 / build 47、Delivery UUID `9a8e2d09-c59a-4140-a1fe-a93e88890b6d`、アップロードエラー0件。
-- IPA内部の起動素材・タグライン・魚種別釣り方を確認。TestFlightで1.3 / build 47の提出準備完了を確認した。
-- 掲載画像は旧3枚から「ヒートマップ、釣り方、安全機能、生態説明、順位」の5枚へ更新。24bpp RGB PNG、アルファなし。
-- App Reviewへ1.3 (47)を提出し「審査待ち」を確認した。提出ID: `130657a6-2cd1-4c8e-8cf6-55b967ee5d0f`。承認後は自動リリース設定。
-
-## 7. 未解決・外部待ち・制約
-
-- 今回変更はApp Store 1.2へ未反映。1.3は公開名「潮目」で審査待ち。
-- 審査添付には `02-safety.png` を登録済み。
-- 公開App StoreはiPhoneのみ対応。Android一般公開にはPlay Console、署名、ストア情報、広告・プライバシー申告が別途必要。
-- ユーザー所有の未コミット変更 `IOS_BUILD.md` と `SHIOME_APP_STORE_RELEASE_CHECKLIST.md` は上書き・破棄しない。
-- ルートには他アプリの未追跡成果物が多数ある。潮先のコミットへ混ぜない。
-- 公開サイトは現時点で旧「潮先」画面を返しており、今回の修正は未デプロイ。Sites公開用の接続ツールがこのチャットで利用不可のため、公開反映と実データ復旧はホスティング操作の再接続が必要。
-
-## 8. 次に行う作業
-
-1. Sites公開接続を復旧し、`dist/server/index.js` を含むサイト成果物を既存プロジェクト `appgprj_6a7a9c0569888191abbf729d84e98b11` へデプロイする。
-2. 公開後、該当端末から投稿を1件送信して旧自動停止を解除し、通報された1件を除く過去投稿が戻ることを確認する。
-3. iOS同期は `node_modules/@capacitor/core/dist/capacitor.js` 不在で停止したため、依存関係を復旧してから実行する。
-
-## 8a. マーケティング動画（2026-09-07）
-
-- 最新: `C:\dev\fishing\marketing\character-direction-20260908\exports\shiome-ja-female-narration-v7.mp4`。v5映像維持、女性音声・標準速度へ改訂。
-- 承認イラスト→釣り方→地図・走水港→潮位→出発。25.8秒、1080×1920/30fps/H.264/AAC。微細なカメラ移動で、全身アニメではない。
-- 実操作画像と承認イラスト、ローカル音声・独自BGM。詳細は `marketing/character-direction-20260908/voice-v7/README.md`。
-- v7は9/8承認でYouTube公開、TikTok投稿受付・審査中。Instagram対象外。詳細は `marketing/character-direction-20260908/POST_LOG_20260908.md`。
-
-## 9. 固定運用ルール
-
-- iOS/AndroidビルドはCodemagicを標準とする。
-- iPhoneのデバッグ配布はunsigned IPAを作り、Sideloadlyで実機確認する。
-- 審査用デモ動画はAppleから明示要求された場合だけ準備する。
-- 完了報告では実ファイル名、絶対パスまたは直接URL、登録場所を明記する。
-
-## 10. Git状態
-
-- 現在cwd: `C:\dev\fishing`
-- ブランチ: `codex/shiome-fishing-guides`
-- 最新ローカルコミット: `157b2b0` (`style: add launch tagline`)
-- origin状態: `origin/codex/shiome-fishing-guides` と `157b2b0` で一致。
-- 1.3 / build 47とメタデータを提出済み、審査待ち。
-- `HANDOFF_CURRENT.md` は引き継ぎ用の未追跡ファイルとして残す。
+- 公開API: https://shiome-fishing.khunryo.chatgpt.site/api/posts
+- Sites project: appgprj_6a7a9c0569888191abbf729d84e98b11。設定: .openai/hosting.json（DB / UPLOADS）
+- 公開用ローカル成果物: C:\dev\fishing\artifacts\shiome-post-moderation-20261011.tar.gz
+- SHA256: 6CC83FD3D24ED09D92C3FAADD2AFABC7A377AC55380BAFBF0586590F1A435912
+- このtar.gzは既存ローカル梱包手順で作成、Sitesへの保存/公開は未実施。正式source同期後に再梱包が必要な場合は行う。
+- UI/魚種ガイド: index.html、地点: nationwide_ports.generated.js、mobile生成: scripts/build-mobile.mjs、iOS: ios/App。
+- Bundle: com.khunryo.shiome、Apple app ID: 6800589777。直近確認の公開版1.3（9/8）。今回ストア状態を再確認していない。
+- 最終既知IPA: artifacts/Shiome-1.3-build47-AppStore.ipa。Codemagic app: 6a7bcbd5cfca7ac6fad54354。
+- UIは探索/タイド/釣り方/釣果/順位。13魚種、写真投稿ランキング、安全UGC、AdMobを保持。
+- 同一repoの他アプリ、IOS_BUILD.md・SHIOME_APP_STORE_RELEASE_CHECKLIST.md等の既存ユーザー差分は変更しない。
+- 審査動画はAppleの明示要求時だけ。新規申請時はストア画像の登録/表示確認とユーザー最終確認を守る。
