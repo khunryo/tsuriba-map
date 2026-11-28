@@ -552,7 +552,19 @@
     function makeId(prefix) { return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2,7)}`; }
     function saveWorkspace(note = tr('autoSaved')) { workspace.selectedTypeId = selectedTypeId; try { localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace)); els.saveNote.textContent = note; } catch (_) { els.saveNote.textContent = tr('saveFailed'); } }
     function loadTemporary() { try { const saved = JSON.parse(localStorage.getItem(TEMP_STORAGE_KEY)); return saved && saved.typeId && Array.isArray(saved.checkedIds) ? saved : null; } catch (_) { return null; } }
-    function saveTemporary() { const type = currentType(); temporarySnapshot = { typeId:type.id, typeName:type.name, checkedIds:type.items.filter((item) => item.checked).map((item) => item.id), savedAt:Date.now() }; try { localStorage.setItem(TEMP_STORAGE_KEY, JSON.stringify(temporarySnapshot)); } catch (_) {} renderTemporaryStatus(); }
+    function saveTemporary() {
+      const type = currentType();
+      const nextSnapshot = { typeId:type.id, typeName:type.name, checkedIds:type.items.filter((item) => item.checked).map((item) => item.id), savedAt:Date.now() };
+      try {
+        localStorage.setItem(TEMP_STORAGE_KEY, JSON.stringify(nextSnapshot));
+      } catch (_) {
+        els.saveNote.textContent = tr('saveFailed');
+        return;
+      }
+      temporarySnapshot = nextSnapshot;
+      els.saveNote.textContent = tr('autoSaved');
+      renderTemporaryStatus();
+    }
     function restoreTemporary() { if (!temporarySnapshot) return; const type = workspace.types.find((candidate) => candidate.id === temporarySnapshot.typeId); if (!type) return; selectedTypeId = type.id; const checkedIds = new Set(temporarySnapshot.checkedIds); type.items.forEach((item) => { item.checked = checkedIds.has(item.id); }); hideCompleted = false; saveWorkspace(tr('restored')); setView('check'); }
     function renderTemporaryStatus() { const valid = temporarySnapshot && workspace.types.some((type) => type.id === temporarySnapshot.typeId); els.temporaryRestore.disabled = !valid; if (!valid) { els.temporaryStatus.textContent = tr('noSnapshot'); return; } const time = new Date(temporarySnapshot.savedAt); els.temporaryStatus.textContent = tr('savedAt',{name:temporarySnapshot.typeName,time:time.toLocaleTimeString(UI_LOCALE,{hour:'2-digit',minute:'2-digit'})}); }
     function escapeHtml(value) { return String(value).replace(/[&<>\"]/g, (character) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '\"':'&quot;' }[character])); }
@@ -602,7 +614,7 @@
     function moveItem(type,index,amount){const target=index+amount;if(target<0||target>=type.items.length)return;[type.items[index],type.items[target]]=[type.items[target],type.items[index]];saveWorkspace();renderTemplates();}
 
     els.checkNav.addEventListener('click',()=>setView('check')); els.templatesNav.addEventListener('click',()=>setView('templates')); els.changeType.addEventListener('click',showTypeChoice); els.editBeforeChoice.addEventListener('click',()=>{openApp();setView('templates');});
-    els.hideCompleted.addEventListener('click',()=>{hideCompleted=!hideCompleted;renderCheck();}); els.temporarySave.addEventListener('click',()=>{nativeImpact('Medium');saveTemporary();}); els.temporaryRestore.addEventListener('click',()=>{nativeImpact('Medium');restoreTemporary();}); els.resetChecks.addEventListener('click',()=>{nativeImpact('Medium');currentType().items.forEach((item)=>{item.checked=false;});hideCompleted=false;saveWorkspace(temporarySnapshot ? tr('clearedRestorable') : tr('cleared'));renderCheck();});
+    els.hideCompleted.addEventListener('click',()=>{hideCompleted=!hideCompleted;renderCheck();}); els.temporarySave.addEventListener('click',()=>{nativeImpact('Medium');saveTemporary();}); els.temporaryRestore.addEventListener('click',()=>{nativeImpact('Medium');restoreTemporary();}); els.resetChecks.addEventListener('click',()=>{nativeImpact('Medium');const type = currentType(); type.items.forEach((item)=>{item.checked=false;});hideCompleted=false;saveWorkspace(temporarySnapshot?.typeId === type.id ? tr('clearedRestorable') : tr('cleared'));renderCheck();});
     els.quickAddForm.addEventListener('submit',(event)=>{event.preventDefault();const name=els.quickAddInput.value.trim();const type=currentType();if(!name||type.items.some((item)=>item.name===name)){els.quickAddInput.focus();return;}type.items.push({id:makeId('item'),name,checked:false});els.quickAddInput.value='';saveWorkspace();renderCheck();els.quickAddInput.focus();});
     els.newTypeForm.addEventListener('submit',(event)=>{event.preventDefault();const name=els.newTypeInput.value.trim();if(!name||workspace.types.some((type)=>type.name===name)){els.newTypeInput.focus();return;}const type={id:makeId('type'),name,icon:'travel',items:[]};workspace.types.push(type);selectedTypeId=type.id;els.newTypeInput.value='';saveWorkspace();renderTemplates();els.typeNameInput.focus();});
     els.typeNameForm.addEventListener('submit',(event)=>{event.preventDefault();const name=els.typeNameInput.value.trim();const type=currentType();if(!name||workspace.types.some((candidate)=>candidate.id!==type.id&&candidate.name===name))return;type.name=name;saveWorkspace();renderTemplates();});
